@@ -16,10 +16,10 @@ NetNeko 读取本机启用的 en 系列网卡计数，不重复加上 VPN 隧道
 
 ### 在自己的 Mac 上跑起来
 
-面向 Apple 芯片 Mac，构建目标为 macOS 13。需要 Go 1.27.3 和 Xcode 命令行工具。
+面向 Apple 芯片 Mac，构建目标为 macOS 13。需要 Go 1.27.3。构建脚本关闭 CGO，通过 purego 调用 macOS 的系统库和 AppKit。
 
 ```sh
-go test ./...
+CGO_ENABLED=0 go test ./...
 ./scripts/build.sh
 open .build/NetNeko.app
 ```
@@ -32,8 +32,8 @@ open .build/NetNeko.app
 | --- | --- |
 | `main.go` | MyGo 菜单栏、定时刷新和登录项 |
 | `monitor.go` | 按网卡计算差值、累计流量和格式化 |
-| `native_darwin.go`、`native.h` | 读取 macOS 的 64 位网卡计数和连续时钟 |
-| `render_darwin.m` | 用系统字体绘制双行模板图，显示登录项错误提示 |
+| `native_darwin.go` | 读取 macOS 的 64 位网卡计数和连续时钟 |
+| `render_darwin.go` | 用系统字体绘制双行模板图，显示登录项错误提示 |
 | `assets/`、`docs/` | 应用资源和高清插图 |
 | `scripts/` | 构建、签名和 DMG 打包 |
 

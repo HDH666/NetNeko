@@ -1,14 +1,37 @@
 package main
 
-// #cgo LDFLAGS: -framework AppKit
-// #include "native.h"
-import "C"
 import (
 	"bytes"
 	"encoding/binary"
+	"github.com/ebitengine/purego"
+	"syscall"
 	"time"
-	"unsafe"
 )
+
+// Darwin net/if_mib.h: ifmibdata uses four-byte packing, including its
+// nested if_data64. Read unaligned counters directly from the byte slice.
+const (
+	recordSize     = 180
+	flagsOffset    = 20
+	txOffset       = 124
+	rxOffset       = 116
+	active         = syscall.IFF_UP | syscall.IFF_RUNNING
+	pfLink         = 18
+	netlinkGeneric = 0
+	ifMIBAllData   = 3
+	ifDataGeneral  = 1
+	clockMonotonic = 6 // Darwin CLOCK_MONOTONIC includes sleep.
+)
+
+var (
+	sysctl     func(*int32, uint32, *byte, *uintptr, *byte, uintptr) int32
+	clockNanos func(int32) uint64
+)
+
+func init() {
+	purego.RegisterLibFunc(&sysctl, purego.RTLD_DEFAULT, "sysctl")
+	purego.RegisterLibFunc(&clockNanos, purego.RTLD_DEFAULT, "clock_gettime_nsec_np")
+}
 
 type reader struct{ buf []byte }
 
@@ -16,27 +39,19 @@ func (r *reader) sample() (links, time.Duration) {
 	if r.buf == nil {
 		r.buf = make([]byte, 16384)
 	}
+	mib := [...]int32{syscall.CTL_NET, pfLink, netlinkGeneric, ifMIBAllData, 0, ifDataGeneral}
 	for {
-		size := C.size_t(len(r.buf))
-		err := C.snapshot(unsafe.Pointer(&r.buf[0]), &size)
-		if err == 0 {
-			return parse(r.buf[:size]), time.Duration(C.continuousTime())
+		size := uintptr(len(r.buf))
+		if sysctl(&mib[0], uint32(len(mib)), &r.buf[0], &size, nil, 0) == 0 {
+			return parse(r.buf[:size]), time.Duration(clockNanos(clockMonotonic))
 		}
-		if err != C.ENOMEM || len(r.buf) >= 1<<20 {
+		// Ask the kernel for the required size only if the first read failed.
+		if sysctl(&mib[0], uint32(len(mib)), nil, &size, nil, 0) != 0 || size <= uintptr(len(r.buf)) || size > 1<<20 {
 			return nil, 0
 		}
-		r.buf = make([]byte, len(r.buf)*2)
+		r.buf = make([]byte, size)
 	}
 }
-
-// Use SDK offsets because Darwin can pack 64-bit fields on 4-byte boundaries.
-const (
-	recordSize  = C.sizeof_struct_ifmibdata
-	flagsOffset = C.flagsOffset
-	txOffset    = C.txOffset
-	rxOffset    = C.rxOffset
-	active      = C.IFF_UP | C.IFF_RUNNING
-)
 
 func parse(buf []byte) links {
 	if len(buf) == 0 || len(buf)%recordSize != 0 {
@@ -46,7 +61,7 @@ func parse(buf []byte) links {
 	for len(buf) > 0 {
 		rec := buf[:recordSize]
 		buf = buf[recordSize:]
-		n := bytes.IndexByte(rec[:C.IFNAMSIZ], 0)
+		n := bytes.IndexByte(rec[:syscall.IFNAMSIZ], 0)
 		if n < 0 {
 			return nil
 		}
@@ -68,22 +83,4 @@ func physical(name []byte) bool {
 		}
 	}
 	return true
-}
-
-func render(d display) []byte {
-	a, b, c, e := C.CString(d.up.number), C.CString(d.up.unit), C.CString(d.down.number), C.CString(d.down.unit)
-	defer C.free(unsafe.Pointer(a))
-	defer C.free(unsafe.Pointer(b))
-	defer C.free(unsafe.Pointer(c))
-	defer C.free(unsafe.Pointer(e))
-	var n C.int
-	data := C.drawRates(a, b, c, e, &n)
-	defer C.free(data)
-	return C.GoBytes(data, n)
-}
-
-func showLoginError(err error) {
-	s := C.CString(err.Error())
-	defer C.free(unsafe.Pointer(s))
-	C.loginError(s)
 }

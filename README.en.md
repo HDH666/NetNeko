@@ -16,10 +16,10 @@ NetNeko reads byte counters from active en interfaces, including local network t
 
 ### Run locally
 
-The build targets macOS 13 on Apple silicon. Install Go 1.27.3 and Xcode Command Line Tools.
+The build targets macOS 13 on Apple silicon. Install Go 1.27.3. The build disables CGO and uses purego to call macOS system libraries and AppKit.
 
 ```sh
-go test ./...
+CGO_ENABLED=0 go test ./...
 ./scripts/build.sh
 open .build/NetNeko.app
 ```
@@ -32,8 +32,8 @@ With Python 3 installed, run `./scripts/package-dmg.sh` to create a disk image i
 | --- | --- |
 | `main.go` | MyGo tray, refresh timer and login item |
 | `monitor.go` | Per-interface deltas, totals and formatting |
-| `native_darwin.go`, `native.h` | macOS 64-bit counters and continuous clock |
-| `render_darwin.m` | Two-row template image and login error dialog |
+| `native_darwin.go` | macOS 64-bit counters and continuous clock |
+| `render_darwin.go` | Two-row template image and login error dialog |
 | `assets/`, `docs/` | App resources and high-resolution illustration |
 | `scripts/` | Build, signing and DMG packaging |
 
