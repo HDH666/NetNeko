@@ -35,20 +35,7 @@ open .build/NetNeko.app
 | `native_darwin.go` | 读取 macOS 的 64 位网卡计数和连续时钟 |
 | `render_darwin.go` | 用系统字体绘制双行模板图，显示登录项错误提示 |
 | `assets/`、`docs/` | 应用资源和高清插图 |
+| `third_party/mygo/` | MyGo 0.11.1 的 macOS 托盘源码和 MIT 许可证 |
 | `scripts/` | 构建、签名和 DMG 打包 |
 
 基于 [NetHero](https://github.com/HDH666/NetHero) 用 Go 和 MyGo 重写，源自 [NetworkSpeedBar](https://github.com/eiis/NetworkSpeedBar) · [MIT](LICENSE)
-
-### 实验性纯托盘构建
-
-安装 Python 3 后，在项目根目录执行以下命令。普通构建仍使用完整版 MyGo。
-
-```sh
-./scripts/build.sh --tray
-CGO_ENABLED=0 go test -modfile=.build/tray.mod ./...
-./scripts/package-dmg.sh --tray
-```
-
-应用和安装包在 `.build/tray/`。两版使用相同的应用标识，请先退出正在运行的 NetNeko 再切换，退出会清零本次流量。
-
-这是 NetNeko 针对 MyGo 0.11.1 的本地裁剪方案，限 macOS 13 以上的 Apple 芯片 Mac。`scripts/tray/` 从固定版本生成独立模块，保留菜单栏、主线程调度和登录项，省去窗口、WebView、IPC 和更新器。它仅支持本项目使用的 API，不改动 Go 模块缓存。升级 MyGo 时需要重新核对源码提取规则。

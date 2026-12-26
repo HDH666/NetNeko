@@ -35,20 +35,7 @@ With Python 3 installed, run `./scripts/package-dmg.sh` to create a disk image i
 | `native_darwin.go` | macOS 64-bit counters and continuous clock |
 | `render_darwin.go` | Two-row template image and login error dialog |
 | `assets/`, `docs/` | App resources and high-resolution illustration |
+| `third_party/mygo/` | MyGo 0.11.1 adapted for the macOS tray, including its MIT license |
 | `scripts/` | Build, signing and DMG packaging |
 
 A Go and MyGo rewrite of [NetHero](https://github.com/HDH666/NetHero), derived from [NetworkSpeedBar](https://github.com/eiis/NetworkSpeedBar) · [MIT](LICENSE)
-
-### Experimental tray-only build
-
-Install Python 3 and run the following from the repository root. The default build still uses the full MyGo module.
-
-```sh
-./scripts/build.sh --tray
-CGO_ENABLED=0 go test -modfile=.build/tray.mod ./...
-./scripts/package-dmg.sh --tray
-```
-
-The app and disk image are in `.build/tray/`. Both builds use the same bundle identifier. Quit NetNeko before switching builds. Quitting clears the session totals.
-
-This local profile targets MyGo 0.11.1 on Apple silicon with macOS 13 or later. The generator in `scripts/tray/` reuses MyGo’s tray, native menus, main-thread queue and login service. It leaves out windows, WebView, IPC and the updater. It supports only the APIs NetNeko uses and leaves the Go module cache unchanged. Review the extraction rules before upgrading MyGo.

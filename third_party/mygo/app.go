@@ -113,3 +113,13 @@ func (a *Application) MenuItemClicked(uid int) {
 		it.Click(it, nil)
 	}
 }
+func (a *Application) SetOpenAtLogin(open bool) error {
+	id, name := appID(), a.Name()
+	return onMainValue(func() error { return backend().App().SetOpenAtLogin(open, id, name, loginArg) })
+}
+
+// OpenAtLogin reports whether the app starts when the user logs in.
+func (a *Application) OpenAtLogin() bool {
+	id, name := appID(), a.Name()
+	return onMainValue(func() bool { return backend().App().OpenAtLogin(id, name, loginArg) })
+}
