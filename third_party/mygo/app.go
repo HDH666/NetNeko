@@ -3,9 +3,10 @@ package mygo
 
 import (
 	"errors"
+	"runtime"
+
 	"github.com/egoist/mygo/internal/darwin"
 	"github.com/egoist/mygo/internal/platform"
-	"runtime"
 )
 
 func init() { runtime.LockOSThread() }
@@ -57,7 +58,10 @@ func (a *Application) Run() error {
 func (a *Application) Quit() { onMain(a.native.Quit) }
 
 type Window struct{} // Tray click callbacks always receive nil.
-type Menu struct{ items []*MenuItem }
+type Menu struct {
+	items    []*MenuItem
+	Tracking func(bool)
+}
 type MenuItemType = platform.MenuItemType
 
 const MenuItemCheckbox = platform.MenuItemCheckbox
@@ -76,20 +80,20 @@ func NewMenu(items []*MenuItem) *Menu {
 		App.items = append(App.items, it)
 		it.id = len(App.items)
 	}
-	return &Menu{items}
+	return &Menu{items: items}
 }
 func (m *Menu) snapshot() *platform.Menu {
 	if m == nil {
 		return nil
 	}
-	out := &platform.Menu{}
+	out := &platform.Menu{Tracking: m.Tracking}
 	for _, it := range m.items {
 		out.Items = append(out.Items, it.snapshot())
 	}
 	return out
 }
 func (i *MenuItem) snapshot() *platform.MenuItem {
-	return &platform.MenuItem{ID: i.id, Type: i.Type, Label: i.Label, Enabled: !i.Disabled, Visible: true, Checked: i.Checked, Accelerator: i.Accelerator}
+	return &platform.MenuItem{ID: i.id, Type: i.Type, Label: i.Label, Enabled: !i.Disabled, Checked: i.Checked, Accelerator: i.Accelerator}
 }
 func (i *MenuItem) SetLabel(s string) {
 	onMain(func() { i.Label = s; backend().UpdateMenuItem(i.snapshot()) })

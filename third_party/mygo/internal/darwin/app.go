@@ -1,16 +1,13 @@
 package darwin
 
 import (
-	"errors"
-	"github.com/ebitengine/purego"
-	"github.com/ebitengine/purego/objc"
-	"github.com/egoist/mygo/internal/platform"
 	"math"
-	"unicode/utf16"
 	"unsafe"
-)
 
-var errInvalidImage = errors.New("mygo: invalid image data")
+	"github.com/ebitengine/purego"
+	"github.com/egoist/mygo/internal/platform"
+	"github.com/egoist/mygo/objc"
+)
 
 type Handler interface {
 	Ready()
@@ -37,9 +34,9 @@ func (b *Backend) Init(h Handler, policy string) error {
 	theBackend = b
 	registerMenuTarget()
 	registerTrayTarget()
-	classDef("MyGoAppDelegate", "NSObject", []string{"NSApplicationDelegate"}, []objc.MethodDef{
-		method("applicationDidFinishLaunching:", func(self id, _ objc.SEL, n id) { b.h.Ready() }),
-	})
+	objc.Register("MyGoAppDelegate", "NSApplicationDelegate",
+		objc.Action("applicationDidFinishLaunching:", func(self id, _ objc.SEL, n id) { b.h.Ready() }),
+	)
 	b.app = send(class("NSApplication"), "sharedApplication")
 	send(b.app, "setActivationPolicy:", activationPolicy(policy))
 	b.delegate = alloc("MyGoAppDelegate")
@@ -128,17 +125,6 @@ func (b *Backend) postEvent(subtype int16) {
 
 func inRect(p NSPoint, r NSRect) bool {
 	return p.X >= r.Origin.X && p.Y >= r.Origin.Y && p.X < r.Origin.X+r.Size.Width && p.Y < r.Origin.Y+r.Size.Height
-}
-func units(runes []rune) int {
-	n := 0
-	for _, r := range runes {
-		n += utf16.RuneLen(r)
-	}
-	return n
-}
-func nsColor(c platform.Color) id {
-	return msgColor(class("NSColor"), sel("colorWithSRGBRed:green:blue:alpha:"),
-		float64(c.R)/255, float64(c.G)/255, float64(c.B)/255, float64(c.A)/255)
 }
 func primaryScreenHeight() float64 {
 	screens := send(class("NSScreen"), "screens")

@@ -3,9 +3,10 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
-	"github.com/ebitengine/purego"
 	"syscall"
 	"time"
+
+	"github.com/ebitengine/purego"
 )
 
 // Darwin net/if_mib.h: ifmibdata uses four-byte packing, including its

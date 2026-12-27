@@ -1,6 +1,9 @@
 package mygo
 
-import "github.com/egoist/mygo/internal/platform"
+import (
+	"github.com/egoist/mygo/internal/platform"
+	"github.com/egoist/mygo/objc"
+)
 
 type TrayOptions struct {
 	// ID names the icon across launches, unique among the app's icons: on
@@ -15,12 +18,6 @@ type TrayOptions struct {
 	// whether it shows the icon or hides it; empty, it is the program's
 	// name and the icon's number among the app's icons.
 	ID string
-	// Icon is a PNG image, ideally 16x16 points (32x32 pixels for Retina).
-	Icon []byte
-	// IconIsTemplate lets macOS tint a black-and-transparent icon to match
-	// the menu bar; Windows shows it white on a dark taskbar, and Linux
-	// while the desktop prefers dark.
-	IconIsTemplate bool
 	// Title is shown next to the icon (macOS).
 	Title string
 	// MonospacedTitle draws the title in the system's monospaced font
@@ -67,14 +64,6 @@ func NewTray(opts TrayOptions) (*Tray, error) {
 		if opts.ID != "" {
 			t.native.SetID(opts.ID)
 		}
-		if len(opts.Icon) > 0 {
-			if err = t.native.SetImage(opts.Icon, opts.IconIsTemplate); err != nil {
-				// The icon is not returned, so nothing could remove it.
-				t.native.Destroy()
-				t.native = nil
-				return
-			}
-		}
 		if opts.MonospacedTitle {
 			t.native.SetTitleMonospaced(true)
 		}
@@ -105,11 +94,9 @@ func (t *Tray) do(fn func(n platform.Tray)) {
 	})
 }
 
-// SetIcon replaces the icon with a PNG image.
-func (t *Tray) SetIcon(png []byte, template bool) error {
-	var err error
-	t.do(func(n platform.Tray) { err = n.SetImage(png, template) })
-	return err
+// SetNativeImage installs a macOS NSImage. The button retains the image.
+func (t *Tray) SetNativeImage(image objc.ID) {
+	t.do(func(n platform.Tray) { n.SetNativeImage(uintptr(image)) })
 }
 
 // SetTitle sets the text next to the icon (macOS). Its digits all have

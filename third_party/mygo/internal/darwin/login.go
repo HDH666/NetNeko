@@ -5,16 +5,14 @@ package darwin
 import (
 	"errors"
 	"fmt"
-
 	"strings"
 	"unsafe"
 
-	"github.com/ebitengine/purego/objc"
+	"github.com/egoist/mygo/objc"
 )
 
 // Starting at login: on macOS 13 and later the app is a login item of the
-// user through SMAppService (System Settings > General > Login Items); on
-// macOS 12 a launch agent opens it. Both need an app bundle.
+// user through SMAppService (System Settings > General > Login Items).
 
 // SMAppService statuses.
 const (
