@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/NetNeko.png" width="160" alt="白发异色瞳的要乐奈和一对网速箭头"></p>
+<p align="center"><img src="assets/NetNeko.png" width="160" alt="白发异色瞳的要乐奈和一对网速箭头"></p>
 <h1 align="center">NetNeko</h1>
 <p align="center">一只蹲在 Mac 菜单栏里看网速的小猫。ฅ^•ﻌ•^ฅ<br>
 Powered by <a href="https://github.com/egoist/mygo">MyGo</a>. Inspired by MyGO!!!!!<br>
@@ -24,7 +24,7 @@ NetNeko 读取本机启用的 en 系列网卡计数，不重复加上 VPN 隧道
 open .build/NetNeko.app
 ```
 
-检查脚本会分别检查主模块和内置的 MyGo 模块，并运行测试。检查和构建均关闭 CGO，通过 [purego](https://github.com/ebitengine/purego) 调用 macOS 系统库和 AppKit。
+源码和测试在 [internal/app](internal/app)。构建关闭 CGO，通过 [purego](https://github.com/ebitengine/purego) 调用 macOS 系统库和 AppKit。
 
 ### 制作安装包
 
@@ -36,21 +36,6 @@ open .build/NetNeko.app
 ```
 
 打开 `.build/` 下的 DMG，将 NetNeko 拖入「应用程序」。本地构建使用临时签名，未经 Apple 公证。
-
-### 项目结构
-
-| 文件 | 用途 |
-| --- | --- |
-| `main.go` | MyGo 菜单栏、定时刷新和登录项 |
-| `monitor.go` | 按网卡计算差值、累计流量和格式化 |
-| `network_darwin.go` | 读取 macOS 的 64 位网卡计数和连续时钟 |
-| `render_darwin.go` | 用系统字体绘制双行模板图，显示登录项错误提示 |
-| `atlas_darwin.go` | 缓存系统字体的数字、箭头和单位，按网速拼合模板图 |
-| `assets/`、`docs/` | 应用资源和高清插图 |
-| `third_party/mygo/` | MyGo 0.11.1 的 macOS 托盘源码和 MIT 许可证 |
-| `scripts/` | 构建、签名和 DMG 打包 |
-
-测试文件与对应源码放在一起。`*_darwin.go` 和 `*_darwin_test.go` 仅用于 macOS。
 
 ### 来源与许可
 
