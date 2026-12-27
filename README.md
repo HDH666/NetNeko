@@ -37,6 +37,8 @@ open .build/NetNeko.app
 
 打开 `.build/` 下的 DMG，将 NetNeko 拖入「应用程序」。本地构建使用临时签名，未经 Apple 公证。
 
+在 GitHub 发布与 `assets/Info.plist` 版本对应的 Release（如 `v0.1.0`）后，[Release DMG](.github/workflows/release.yml) 会自动测试、打包并上传 DMG 和 SHA-256 校验文件。在 Actions 中手动运行只生成保留 7 天的构建产物。两种方式均使用临时签名，未经 Apple 公证。
+
 ### 来源与许可
 
 基于 [NetHero](https://github.com/HDH666/NetHero) 用 Go 和 MyGo 重写，源自 [NetworkSpeedBar](https://github.com/eiis/NetworkSpeedBar)。

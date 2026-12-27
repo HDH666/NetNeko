@@ -37,6 +37,8 @@ Install Python 3. The first run creates a virtual environment in `.build/dmg-too
 
 Open the DMG in `.build/` and drag NetNeko into Applications. Local builds use an ad hoc signature and are not notarized.
 
+Publish a GitHub Release with a tag matching the version in `assets/Info.plist` (e.g. `v0.1.0`). [Release DMG](.github/workflows/release.yml) runs the tests and attaches the DMG and SHA-256 checksum. Manual runs only produce a workflow artifact kept for seven days. Both builds use ad hoc signing without Apple notarization.
+
 ### Credits and licenses
 
 NetNeko is a Go and MyGo rewrite of [NetHero](https://github.com/HDH666/NetHero), derived from [NetworkSpeedBar](https://github.com/eiis/NetworkSpeedBar).
