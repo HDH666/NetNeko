@@ -59,10 +59,6 @@ func Action(selector string, fn func(ID, SEL, ID)) MethodDef {
 	return MethodDef{RegisterName(selector), purego.NewCallback(fn), "v@:@"}
 }
 
-func Observer(fn func(ID, SEL, ID, ID, ID, uintptr)) MethodDef {
-	return MethodDef{RegisterName("observeValueForKeyPath:ofObject:change:context:"), purego.NewCallback(fn), "v@:@@@^v"}
-}
-
 func Register(name string, protocol string, methods ...MethodDef) {
 	c := allocateClass(GetClass("NSObject"), name, 0)
 	if c == 0 {

@@ -34,6 +34,7 @@ open .build/NetNeko.app
 | `monitor.go` | 按网卡计算差值、累计流量和格式化 |
 | `native_darwin.go` | 读取 macOS 的 64 位网卡计数和连续时钟 |
 | `render_darwin.go` | 用系统字体绘制双行模板图，显示登录项错误提示 |
+| `atlas_darwin.go` | 缓存系统字体的数字、箭头和单位，按网速拼合模板图 |
 | `assets/`、`docs/` | 应用资源和高清插图 |
 | `third_party/mygo/` | MyGo 0.11.1 的 macOS 托盘源码和 MIT 许可证 |
 | `scripts/` | 构建、签名和 DMG 打包 |

@@ -34,6 +34,7 @@ With Python 3 installed, run `./scripts/package-dmg.sh` to create a disk image i
 | `monitor.go` | Per-interface deltas, totals and formatting |
 | `native_darwin.go` | macOS 64-bit counters and continuous clock |
 | `render_darwin.go` | Two-row template image and login error dialog |
+| `atlas_darwin.go` | Cache system glyphs and assemble speed labels from their masks |
 | `assets/`, `docs/` | App resources and high-resolution illustration |
 | `third_party/mygo/` | MyGo 0.11.1 adapted for the macOS tray, including its MIT license |
 | `scripts/` | Build, signing and DMG packaging |

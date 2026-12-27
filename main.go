@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"sync"
+	"time"
 
-	"github.com/ebitengine/purego"
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/objc"
 )
 
 func loginClicked(item *mygo.MenuItem, _ *mygo.Window) {
@@ -24,30 +24,40 @@ type status struct {
 	source          reader
 	stats           monitor
 	previous        display
+	mu              sync.Mutex
 	tracking        bool
+	totals          counters
+	reset           chan struct{}
 }
 
-// Timer and menu actions are serialized on the MyGo main thread.
+// The worker owns the counters and the drawing context. Only immutable
+// images and copied totals cross over to AppKit.
 func (s *status) refresh(reset bool) {
 	links, at := s.source.sample()
 	d := s.stats.record(links, at, reset)
 	if d != s.previous {
 		img := render(d)
 		if img != 0 {
-			s.tray.SetNativeImage(img)
+			s.tray.PostImage(img, "上传 "+d.up.number+d.up.unit+" /秒，下载 "+d.down.number+d.down.unit+" /秒")
 			img.Send(sel("release"))
 			s.previous = d
-			s.tray.SetToolTip("上传 " + d.up.number + d.up.unit + " /秒，下载 " + d.down.number + d.down.unit + " /秒")
 		}
 	}
-	if s.tracking {
-		s.updateTotals()
+	s.mu.Lock()
+	s.totals = s.stats.total
+	visible := s.tracking
+	s.mu.Unlock()
+	if visible {
+		mygo.RunOnMain(s.updateTotals)
 	}
 }
 
 func (s *status) updateTotals() {
-	setLabel(s.up, "本次上传  "+formatTotal(s.stats.total.up))
-	setLabel(s.down, "本次下载  "+formatTotal(s.stats.total.down))
+	s.mu.Lock()
+	total := s.totals
+	s.mu.Unlock()
+	setLabel(s.up, "本次上传  "+formatTotal(total.up))
+	setLabel(s.down, "本次下载  "+formatTotal(total.down))
 }
 
 func setLabel(item *mygo.MenuItem, label string) {
@@ -58,18 +68,26 @@ func setLabel(item *mygo.MenuItem, label string) {
 
 func ready() {
 	s := &status{
+		reset: make(chan struct{}, 1),
 		up:    &mygo.MenuItem{Disabled: true},
 		down:  &mygo.MenuItem{Disabled: true},
 		login: &mygo.MenuItem{Label: "开机自启", Type: mygo.MenuItemCheckbox, Click: loginClicked},
 	}
 	menu := mygo.NewMenu([]*mygo.MenuItem{
 		s.up, s.down, mygo.Separator(),
-		{Label: "重置统计", Accelerator: "Cmd+R", Click: func(*mygo.MenuItem, *mygo.Window) { s.refresh(true) }},
+		{Label: "重置统计", Accelerator: "Cmd+R", Click: func(*mygo.MenuItem, *mygo.Window) {
+			select {
+			case s.reset <- struct{}{}:
+			default:
+			}
+		}},
 		s.login,
 		{Label: "退出", Accelerator: "Cmd+Q", Click: func(*mygo.MenuItem, *mygo.Window) { mygo.App.Quit() }},
 	})
 	menu.Tracking = func(open bool) {
+		s.mu.Lock()
 		s.tracking = open
+		s.mu.Unlock()
 		if open {
 			s.updateTotals()
 			if checked := mygo.App.OpenAtLogin(); checked != s.login.IsChecked() {
@@ -83,26 +101,30 @@ func ready() {
 		os.Exit(1)
 	}
 	s.tray = tray
+	atlas()
 	s.refresh(false)
-	s.startTimer()
+	go s.run()
 }
 
-// Schedule on the main run loop, including menu tracking and modal panels.
-func (s *status) startTimer() {
-	objc.Register("NetNekoTimer", "", objc.Action("tick:", func(_ id, _ objc.SEL, _ id) { s.refresh(false) }))
-	var timer func(id, objc.SEL, float64, id, objc.SEL, id, bool) id
-	var tolerance func(id, objc.SEL, float64)
-	purego.RegisterLibFunc(&timer, purego.RTLD_DEFAULT, "objc_msgSend")
-	purego.RegisterLibFunc(&tolerance, purego.RTLD_DEFAULT, "objc_msgSend")
-	target := class("NetNekoTimer").Send(sel("new"))
-	defer target.Send(sel("release"))
-	t := timer(class("NSTimer"), sel("timerWithTimeInterval:target:selector:userInfo:repeats:"), 2, target, sel("tick:"), 0, true)
-	tolerance(t, sel("setTolerance:"), 0.15)
-	class("NSRunLoop").Send(sel("mainRunLoop")).Send(sel("addTimer:forMode:"), t, ns("kCFRunLoopCommonModes"))
+// AppKit autorelease pools are thread-local. The worker owns only private
+// bitmaps, and enqueues completed images in creation order.
+func (s *status) run() {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	timer := time.NewTicker(2 * time.Second)
+	defer timer.Stop()
+	for {
+		select {
+		case <-s.reset:
+			s.refresh(true)
+		case <-timer.C:
+			s.refresh(false)
+		}
+	}
 }
 
 func main() {
-	// All periodic work and menu actions share AppKit's main thread.
+	// Drawing and event handling are light enough to share one Go processor.
 	if os.Getenv("GOMAXPROCS") == "" {
 		runtime.GOMAXPROCS(1)
 	}

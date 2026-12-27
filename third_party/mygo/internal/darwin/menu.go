@@ -164,8 +164,6 @@ type tray struct {
 	// autosave is the item's autosave name (SetID), under which macOS
 	// keeps its place in the menu bar.
 	autosave string
-	// dark is the menu bar's appearance, as last told.
-	dark bool
 	// mono draws the title in the monospaced font (SetTitleMonospaced).
 	mono bool
 	// clicked is where on screen the copy of the item that the user last
@@ -204,19 +202,6 @@ func registerTrayTarget() {
 				t.h.Clicked()
 			}
 		}),
-		// The menu bar under the button turned dark or light: with the
-		// system's appearance, or the wallpaper under a translucent menu
-		// bar.
-		objc.Observer(func(self id, _ objc.SEL, keyPath, object, change id, ctx uintptr) {
-			t := theBackend.trays[object]
-			if t == nil {
-				return
-			}
-			if dark := t.Dark(); dark != t.dark {
-				t.dark = dark
-				t.h.AppearanceChanged()
-			}
-		}),
 	)
 }
 
@@ -235,27 +220,9 @@ func (b *Backend) NewTray(_ string, h platform.TrayHandler) (platform.Tray, erro
 		send(t.button, "setAction:", uintptr(sel("mygoTrayClicked:")))
 		send(t.button, "sendActionOn:", 1<<2|1<<4) // left and right mouse up
 		t.setTitleFont()
-		send(t.button, "addObserver:forKeyPath:options:context:", uintptr(trayTarget), uintptr(nsString("effectiveAppearance")), 0, 0)
 	})
 	b.trays[t.button] = t
-	t.dark = t.Dark()
 	return t, nil
-}
-
-// Dark reports whether the menu bar under the button is dark, as AppKit
-// draws its own status items: by the button's appearance, which follows
-// the menu bar's.
-func (t *tray) Dark() bool {
-	if t.item == 0 {
-		return false
-	}
-	dark := false
-	withPool(func() {
-		names := nsArray(nsString("NSAppearanceNameAqua"), nsString("NSAppearanceNameDarkAqua"))
-		match := send(send(t.button, "effectiveAppearance"), "bestMatchFromAppearancesWithNames:", uintptr(names))
-		dark = match != 0 && goString(match) == "NSAppearanceNameDarkAqua"
-	})
-	return dark
 }
 
 // SetID gives the status item an autosave name: macOS keeps under it where
@@ -265,8 +232,14 @@ func (t *tray) SetID(name string) {
 	withPool(func() { send(t.item, "setAutosaveName:", uintptr(nsString(name))) })
 }
 
-func (t *tray) SetNativeImage(image uintptr) {
-	send(t.button, "setImage:", image)
+// AppKit retains the arguments until delivery and tints the template
+// automatically. No appearance observer or callback into Go is needed.
+func (t *tray) PostImage(image uintptr, tip string) {
+	withPool(func() {
+		const post = "performSelectorOnMainThread:withObject:waitUntilDone:"
+		send(t.button, post, uintptr(sel("setImage:")), image, 0)
+		send(t.button, post, uintptr(sel("setToolTip:")), uintptr(nsString(tip)), 0)
+	})
 }
 
 func (t *tray) SetTitle(title string) {
@@ -424,7 +397,6 @@ func (t *tray) Destroy() {
 			key = retain(nsString("NSStatusItem Preferred Position " + t.autosave))
 			pos = retain(send(send(class("NSUserDefaults"), "standardUserDefaults"), "objectForKey:", uintptr(key)))
 		}
-		send(t.button, "removeObserver:forKeyPath:", uintptr(trayTarget), uintptr(nsString("effectiveAppearance")))
 		dropOwner(t.owner)
 		send(send(class("NSStatusBar"), "systemStatusBar"), "removeStatusItem:", uintptr(t.item))
 		release(t.item)

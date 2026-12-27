@@ -33,18 +33,16 @@ type TrayOptions struct {
 
 // Tray is an icon in the menu bar (macOS) or notification area.
 type Tray struct {
-	native       platform.Tray
-	menu         *Menu
-	onClick      listeners[func()]
-	onRight      listeners[func()]
-	onAppearance listeners[func()]
+	native  platform.Tray
+	menu    *Menu
+	onClick listeners[func()]
+	onRight listeners[func()]
 }
 
 type trayHandler struct{ t *Tray }
 
-func (h trayHandler) Clicked()           { fire(&h.t.onClick) }
-func (h trayHandler) RightClicked()      { fire(&h.t.onRight) }
-func (h trayHandler) AppearanceChanged() { fire(&h.t.onAppearance) }
+func (h trayHandler) Clicked()      { fire(&h.t.onClick) }
+func (h trayHandler) RightClicked() { fire(&h.t.onRight) }
 
 // NewTray adds an icon to the menu bar or notification area. It must be
 // called after the application is ready.
@@ -94,10 +92,8 @@ func (t *Tray) do(fn func(n platform.Tray)) {
 	})
 }
 
-// SetNativeImage installs a macOS NSImage. The button retains the image.
-func (t *Tray) SetNativeImage(image objc.ID) {
-	t.do(func(n platform.Tray) { n.SetNativeImage(uintptr(image)) })
-}
+// PostImage posts an immutable template and its tooltip to AppKit.
+func (t *Tray) PostImage(image objc.ID, tip string) { t.native.PostImage(uintptr(image), tip) }
 
 // SetTitle sets the text next to the icon (macOS). Its digits all have
 // the same width, so a number that changes, such as a rate, keeps the

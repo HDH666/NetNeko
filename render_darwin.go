@@ -2,6 +2,7 @@ package main
 
 import (
 	"sync"
+	"unsafe"
 
 	"github.com/ebitengine/purego"
 	"github.com/egoist/mygo/objc"
@@ -13,6 +14,7 @@ type pair struct{ X, Y float64 }
 // Floating point arguments and struct return values use separate registers
 // on arm64. Bind those selectors with their exact signatures.
 var (
+	bitmapData func(id, objc.SEL) *byte
 	newBitmap  func(id, objc.SEL, uintptr, int, int, int, int, bool, bool, id, int, int) id
 	systemFont func(id, objc.SEL, float64, float64) id
 	metric     func(id, objc.SEL) float64
@@ -28,7 +30,7 @@ func init() {
 	if _, err := purego.Dlopen("/System/Library/Frameworks/AppKit.framework/AppKit", purego.RTLD_NOW|purego.RTLD_GLOBAL); err != nil {
 		panic(err)
 	}
-	for _, fn := range []any{&newBitmap, &systemFont, &metric, &measure, &draw, &newImage, &setSize, &newString} {
+	for _, fn := range []any{&bitmapData, &newBitmap, &systemFont, &metric, &measure, &draw, &newImage, &setSize, &newString} {
 		purego.RegisterLibFunc(fn, purego.RTLD_DEFAULT, "objc_msgSend")
 	}
 	purego.RegisterLibFunc(&scale, purego.RTLD_DEFAULT, "CGContextScaleCTM")
@@ -87,16 +89,26 @@ var style = sync.OnceValue(func() drawingStyle {
 	}
 })
 
-// render returns an owned, immutable 30x18 pt image with a 2x bitmap.
-// The caller releases it after the status button takes its reference.
-func render(d display) id {
-	pool := class("NSAutoreleasePool").Send(sel("new"))
-	defer pool.Send(sel("drain"))
+func bitmap() id {
 	st := style()
-	rep := newBitmap(class("NSBitmapImageRep").Send(sel("alloc")),
+	return newBitmap(class("NSBitmapImageRep").Send(sel("alloc")),
 		sel("initWithBitmapDataPlanes:pixelsWide:pixelsHigh:bitsPerSample:samplesPerPixel:hasAlpha:isPlanar:colorSpaceName:bytesPerRow:bitsPerPixel:"),
 		0, 60, 36, 8, 4, true, false, st.colorSpace, 0, 0)
-	defer rep.Send(sel("release"))
+}
+
+func template(rep id) id {
+	size := pair{30, 18}
+	setSize(rep, sel("setSize:"), size)
+	img := newImage(class("NSImage").Send(sel("alloc")), sel("initWithSize:"), size)
+	img.Send(sel("addRepresentation:"), rep)
+	img.Send(sel("setTemplate:"), 1)
+	return img
+}
+
+// Draw with the system font at launch. Tests also use this path as the
+// reference for the composited templates.
+func drawText(rep id, d display, arrows bool) {
+	st := style()
 	graphics := class("NSGraphicsContext")
 	graphics.Send(sel("saveGraphicsState"))
 	context := graphics.Send(sel("graphicsContextWithBitmapImageRep:"), rep)
@@ -109,7 +121,9 @@ func render(d display) id {
 			digits = ns(r.number)
 		}
 		width := measure(digits, st.measure, st.attrs).X
-		draw(st.symbols[arrow], st.paint, pair{0, y}, st.attrs)
+		if arrows {
+			draw(st.symbols[arrow], st.paint, pair{0, y}, st.attrs)
+		}
 		draw(digits, st.paint, pair{22.5 - width, y}, st.attrs)
 		if unit := st.symbols[r.unit]; unit != 0 {
 			draw(unit, st.paint, pair{22.5, y}, st.attrs)
@@ -118,12 +132,11 @@ func render(d display) id {
 	row("↑", d.up, st.baseline+9)
 	row("↓", d.down, st.baseline)
 	graphics.Send(sel("restoreGraphicsState"))
-	size := pair{30, 18}
-	setSize(rep, sel("setSize:"), size)
-	img := newImage(class("NSImage").Send(sel("alloc")), sel("initWithSize:"), size)
-	img.Send(sel("addRepresentation:"), rep)
-	img.Send(sel("setTemplate:"), 1)
-	return img
+}
+
+func bitmapBytes(rep id) ([]byte, int) {
+	stride := int(rep.Send(sel("bytesPerRow")))
+	return unsafe.Slice(bitmapData(rep, sel("bitmapData")), 36*stride), stride
 }
 
 func showLoginError(err error) {

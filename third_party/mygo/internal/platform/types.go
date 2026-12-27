@@ -23,18 +23,13 @@ type MenuItem struct {
 type TrayHandler interface {
 	Clicked()
 	RightClicked()
-	// AppearanceChanged tells that the bar the icon shows on turned dark
-	// or light.
-	AppearanceChanged()
 }
 
 // Tray is a status bar / notification area icon.
 type Tray interface {
 	// SetID names the icon across launches (macOS's autosave name).
 	SetID(id string)
-	// Dark reports whether the bar the icon shows on is dark.
-	Dark() bool
-	SetNativeImage(image uintptr)
+	PostImage(image uintptr, tip string)
 	SetTitle(title string)
 	// SetTitleMonospaced draws the title in the system's monospaced font,
 	// every character as wide as the others, where the icon has a title

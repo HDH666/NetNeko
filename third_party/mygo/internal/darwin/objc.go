@@ -209,11 +209,3 @@ func goString(str id) string {
 	n := sendInt(str, "lengthOfBytesUsingEncoding:", nsUTF8StringEncoding)
 	return string(unsafe.Slice(*(**byte)(unsafe.Pointer(&p)), n))
 }
-
-func nsArray(objs ...id) id {
-	arr := send(class("NSMutableArray"), "arrayWithCapacity:", uintptr(len(objs)))
-	for _, o := range objs {
-		send(arr, "addObject:", uintptr(o))
-	}
-	return arr
-}
