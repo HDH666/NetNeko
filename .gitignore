@@ -1,3 +1,19 @@
+# Local builds, packages and test output
 .build/
-.DS_Store
 /NetNeko
+*.app/
+*.dmg
+*.dmg.sha256
+*.test
+/coverage.out
+
+# macOS and Python packaging
+.DS_Store
+__pycache__/
+.venv/
+
+# Local signing material
+*.p12
+*.mobileprovision
+.env
+.env.local

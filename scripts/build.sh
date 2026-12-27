@@ -15,7 +15,12 @@ app=.build/NetNeko.app
 mkdir -p "$app/Contents/"{MacOS,Resources}
 cp assets/Info.plist "$app/Contents/"
 cp assets/AppIcon.icns "$app/Contents/Resources/"
-cp third_party/mygo/LICENSE "$app/Contents/Resources/MyGo-LICENSE.txt"
+resources="$app/Contents/Resources"
+purego=$(go list -m -f '{{.Dir}}' github.com/ebitengine/purego)
+install -m 644 LICENSE "$resources/NetNeko-LICENSE.txt"
+install -m 644 third_party/mygo/LICENSE "$resources/MyGo-LICENSE.txt"
+install -m 644 "$purego/LICENSE" "$resources/purego-LICENSE.txt"
+install -m 644 "$(go env GOROOT)/LICENSE" "$resources/Go-LICENSE.txt"
 go build -trimpath -ldflags="-s -w" -o "$app/Contents/MacOS/NetNeko" .
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"

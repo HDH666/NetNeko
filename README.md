@@ -16,15 +16,26 @@ NetNeko 读取本机启用的 en 系列网卡计数，不重复加上 VPN 隧道
 
 ### 在自己的 Mac 上跑起来
 
-面向 Apple 芯片 Mac，构建目标为 macOS 13。需要 Go 1.27.3。构建脚本关闭 CGO，通过 purego 调用 macOS 的系统库和 AppKit。
+支持搭载 Apple 芯片、运行 macOS 13 或更高版本的 Mac。请安装 Go 1.27.3 和 Xcode 命令行工具，在仓库根目录执行以下命令。
 
 ```sh
-CGO_ENABLED=0 go test ./...
+./scripts/check.sh
 ./scripts/build.sh
 open .build/NetNeko.app
 ```
 
-制作安装包还需要 Python 3。执行 `./scripts/package-dmg.sh`，在 `.build/` 里打开 DMG，把 NetNeko 拖入「应用程序」。本地构建使用临时签名，未经 Apple 公证。
+检查脚本会分别检查主模块和内置的 MyGo 模块，并运行测试。检查和构建均关闭 CGO，通过 [purego](https://github.com/ebitengine/purego) 调用 macOS 系统库和 AppKit。
+
+### 制作安装包
+
+需要 Python 3。首次打包会在 `.build/dmg-tools/` 创建虚拟环境并下载打包工具。
+
+```sh
+./scripts/package-dmg.sh
+(cd .build && shasum -a 256 -c NetNeko-*.dmg.sha256)
+```
+
+打开 `.build/` 下的 DMG，将 NetNeko 拖入「应用程序」。本地构建使用临时签名，未经 Apple 公证。
 
 ### 项目结构
 
@@ -32,11 +43,17 @@ open .build/NetNeko.app
 | --- | --- |
 | `main.go` | MyGo 菜单栏、定时刷新和登录项 |
 | `monitor.go` | 按网卡计算差值、累计流量和格式化 |
-| `native_darwin.go` | 读取 macOS 的 64 位网卡计数和连续时钟 |
+| `network_darwin.go` | 读取 macOS 的 64 位网卡计数和连续时钟 |
 | `render_darwin.go` | 用系统字体绘制双行模板图，显示登录项错误提示 |
 | `atlas_darwin.go` | 缓存系统字体的数字、箭头和单位，按网速拼合模板图 |
 | `assets/`、`docs/` | 应用资源和高清插图 |
 | `third_party/mygo/` | MyGo 0.11.1 的 macOS 托盘源码和 MIT 许可证 |
 | `scripts/` | 构建、签名和 DMG 打包 |
 
-基于 [NetHero](https://github.com/HDH666/NetHero) 用 Go 和 MyGo 重写，源自 [NetworkSpeedBar](https://github.com/eiis/NetworkSpeedBar) · [MIT](LICENSE)
+测试文件与对应源码放在一起。`*_darwin.go` 和 `*_darwin_test.go` 仅用于 macOS。
+
+### 来源与许可
+
+基于 [NetHero](https://github.com/HDH666/NetHero) 用 Go 和 MyGo 重写，源自 [NetworkSpeedBar](https://github.com/eiis/NetworkSpeedBar)。
+
+项目代码采用 [MIT 许可证](LICENSE)。[MyGo 托盘版](third_party/mygo/README.md) 保留上游 MIT 许可证。应用包的 `Contents/Resources/` 中附有项目、MyGo、purego 和 Go 的许可证。

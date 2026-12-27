@@ -16,15 +16,26 @@ NetNeko reads byte counters from active en interfaces, including local network t
 
 ### Run locally
 
-The build targets macOS 13 on Apple silicon. Install Go 1.27.3. The build disables CGO and uses purego to call macOS system libraries and AppKit.
+Use an Apple silicon Mac running macOS 13 or later. Install Go 1.27.3 and the Xcode Command Line Tools, then run these commands from the repository root.
 
 ```sh
-CGO_ENABLED=0 go test ./...
+./scripts/check.sh
 ./scripts/build.sh
 open .build/NetNeko.app
 ```
 
-With Python 3 installed, run `./scripts/package-dmg.sh` to create a disk image in `.build/`. Open it and drag NetNeko into Applications. Local builds use an ad hoc signature and are not notarized.
+The check script runs module checks, vet and tests for both NetNeko and the bundled MyGo module. Checks and builds disable CGO and use [purego](https://github.com/ebitengine/purego) to call macOS system libraries and AppKit.
+
+### Package a disk image
+
+Install Python 3. The first run creates a virtual environment in `.build/dmg-tools/` and downloads the packaging tools.
+
+```sh
+./scripts/package-dmg.sh
+(cd .build && shasum -a 256 -c NetNeko-*.dmg.sha256)
+```
+
+Open the DMG in `.build/` and drag NetNeko into Applications. Local builds use an ad hoc signature and are not notarized.
 
 ### Project layout
 
@@ -32,11 +43,17 @@ With Python 3 installed, run `./scripts/package-dmg.sh` to create a disk image i
 | --- | --- |
 | `main.go` | MyGo tray, refresh timer and login item |
 | `monitor.go` | Per-interface deltas, totals and formatting |
-| `native_darwin.go` | macOS 64-bit counters and continuous clock |
+| `network_darwin.go` | macOS 64-bit counters and continuous clock |
 | `render_darwin.go` | Two-row template image and login error dialog |
 | `atlas_darwin.go` | Cache system glyphs and assemble speed labels from their masks |
 | `assets/`, `docs/` | App resources and high-resolution illustration |
 | `third_party/mygo/` | MyGo 0.11.1 adapted for the macOS tray, including its MIT license |
 | `scripts/` | Build, signing and DMG packaging |
 
-A Go and MyGo rewrite of [NetHero](https://github.com/HDH666/NetHero), derived from [NetworkSpeedBar](https://github.com/eiis/NetworkSpeedBar) · [MIT](LICENSE)
+Tests live alongside their source files. Files ending in `_darwin.go` or `_darwin_test.go` are macOS-specific.
+
+### Credits and licenses
+
+NetNeko is a Go and MyGo rewrite of [NetHero](https://github.com/HDH666/NetHero), derived from [NetworkSpeedBar](https://github.com/eiis/NetworkSpeedBar).
+
+The project code uses the [MIT license](LICENSE). The [MyGo tray adaptation](third_party/mygo/README.md) retains its upstream MIT license. The app ships licenses for NetNeko, MyGo, purego and Go in `Contents/Resources/`.
